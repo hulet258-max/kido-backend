@@ -3,6 +3,8 @@ import test from 'node:test';
 import { mkdtemp, writeFile, rm } from 'fs/promises';
 import os from 'os';
 import path from 'path';
+import { env } from '../src/config/env';
+import { publicObjectUrl } from '../src/services/minioService';
 import { groupRelatedMediaFiles, incrementedTitle, isAcceptedVideoUpload, isVideoFileName, listVideoFilesInFolder } from '../src/utils/videoImport';
 
 test('incremented titles append a 1-based index and stay within 160 characters', () => {
@@ -57,4 +59,9 @@ test('yt-dlp split audio and video files are grouped as one title', () => {
   assert.equal(groups.length, 2);
   assert.equal(groups[0].length, 2);
   assert.equal(groups[1].length, 2);
+});
+
+test('stored thumbnails use the public MinIO object URL', () => {
+  const url = publicObjectUrl('video_abc', 'thumb.jpg');
+  assert.equal(url, `${env.minioPublicUrl.replace(/\/$/, '')}/${env.minioBucket}/video_abc/thumb.jpg`);
 });

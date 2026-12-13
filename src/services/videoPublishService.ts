@@ -1,9 +1,10 @@
 import { randomUUID } from 'crypto';
+import path from 'path';
 import { rm } from 'fs/promises';
 import { Video, VideoCategory, LanguageCode } from '../models/types';
 import { videoRepository } from '../repositories/videoRepository';
-import { probeVideo, segmentToHls } from './hlsService';
-import { deleteVideoObjects, uploadHlsDirectory } from './minioService';
+import { extractThumbnail, probeVideo, segmentToHls } from './hlsService';
+import { deleteVideoObjects, publicObjectUrl, uploadHlsDirectory } from './minioService';
 
 export type VideoPublishMetadata = {
   title: string;
@@ -28,13 +29,20 @@ export async function publishVideoFromPath(filePath: string, metadata: VideoPubl
     const probe = await probeVideo(filePath);
     if (!probe.hasVideo) throw new Error('This file has no video track');
     outputDir = await segmentToHls(filePath, audioPath);
+    let thumbnailUrl = metadata.thumbnailUrl?.trim() || '';
+    if (!thumbnailUrl) {
+      try {
+        await extractThumbnail(filePath, path.join(outputDir, 'thumb.jpg'));
+        thumbnailUrl = publicObjectUrl(id, 'thumb.jpg');
+      } catch {}
+    }
     const playlistUrl = await uploadHlsDirectory(id, outputDir);
     const video: Video = {
       id,
       title: metadata.title,
       description: metadata.description,
       videoUrl: playlistUrl,
-      thumbnailUrl: metadata.thumbnailUrl || '',
+      thumbnailUrl,
       category: metadata.category,
       language: metadata.language,
       minAge: metadata.minAge,

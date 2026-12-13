@@ -29,7 +29,7 @@ export const eventSchema = z.object({
   category: z.string().optional(),
   reaction: z.enum(['up', 'down', 'none']).optional(),
   activityId: z.string().optional(),
-  activityType: z.enum(['quiz', 'order', 'match']).optional(),
+  activityType: z.enum(['quiz', 'order', 'match', 'dragNumbers', 'dragShapes', 'drawShape']).optional(),
   timestamp: z.string().optional(),
 });
 

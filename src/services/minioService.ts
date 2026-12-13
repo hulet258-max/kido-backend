@@ -46,7 +46,7 @@ async function uploadDirectory(videoId: string, directory: string) {
     const filePath = path.join(directory, name);
     const info = await stat(filePath);
     if (!info.isFile()) continue;
-    const contentType = name.endsWith('.m3u8') ? 'application/vnd.apple.mpegurl' : 'video/mp2t';
+    const contentType = contentTypeFor(name);
     await client.putObject(
       env.minioBucket,
       `${videoId}/${name}`,
@@ -68,6 +68,19 @@ async function deleteObjects(videoId: string) {
     stream.on('end', resolve);
   });
   if (names.length) await client.removeObjects(env.minioBucket, names);
+}
+
+function contentTypeFor(name: string) {
+  const lower = name.toLowerCase();
+  if (lower.endsWith('.m3u8')) return 'application/vnd.apple.mpegurl';
+  if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return 'image/jpeg';
+  if (lower.endsWith('.png')) return 'image/png';
+  if (lower.endsWith('.webp')) return 'image/webp';
+  return 'video/mp2t';
+}
+
+export function publicObjectUrl(videoId: string, name: string) {
+  return `${env.minioPublicUrl.replace(/\/$/, '')}/${env.minioBucket}/${videoId}/${name}`;
 }
 
 export async function uploadHlsDirectory(videoId: string, directory: string) {

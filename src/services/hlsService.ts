@@ -87,6 +87,23 @@ export async function segmentToHls(inputPath: string, audioPath?: string) {
   }
 }
 
+export async function extractThumbnail(inputPath: string, outputPath: string) {
+  try {
+    await run(env.ffmpegPath, [
+      '-hide_banner', '-y', '-ss', '0.25', '-i', inputPath,
+      '-frames:v', '1', '-vf', "scale='min(640,iw)':-2", '-q:v', '3',
+      outputPath,
+    ]);
+  } catch {
+    await run(env.ffmpegPath, [
+      '-hide_banner', '-y', '-i', inputPath,
+      '-frames:v', '1', '-vf', "scale='min(640,iw)':-2", '-q:v', '3',
+      outputPath,
+    ]);
+  }
+  await readFile(outputPath);
+}
+
 export async function probeVideo(inputPath: string) {
   const output = await run(env.ffprobePath, [
     '-v', 'error',

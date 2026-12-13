@@ -14,7 +14,7 @@ export const activitySchema = z.object({
   category: z.enum(categories),
   minAge: z.number().int().min(3).max(15),
   maxAge: z.number().int().min(3).max(15),
-  type: z.enum(['quiz', 'order', 'match']),
+  type: z.enum(['quiz', 'order', 'match', 'dragNumbers', 'dragShapes', 'drawShape']),
   prompt: z.string().trim().min(2).max(500),
   options: z.array(z.string().trim().min(1)).max(8).optional(),
   correctAnswer: z.string().trim().min(1).optional(),
@@ -30,11 +30,14 @@ export const activitySchema = z.object({
   if (activity.type === 'quiz' && (!activity.options?.length || !activity.correctAnswer || !activity.options.includes(activity.correctAnswer))) {
     context.addIssue({ code: z.ZodIssueCode.custom, message: 'Quiz answer must be one of its options', path: ['correctAnswer'] });
   }
-  if (activity.type === 'order' && (!activity.items?.length || activity.items.length !== activity.correctOrder?.length)) {
+  if ((activity.type === 'order' || activity.type === 'dragNumbers' || activity.type === 'dragShapes') && (!activity.items?.length || activity.items.length !== activity.correctOrder?.length)) {
     context.addIssue({ code: z.ZodIssueCode.custom, message: 'Ordering items and solution must have the same length', path: ['correctOrder'] });
   }
   if (activity.type === 'match' && !Object.keys(activity.pairs ?? {}).length) {
     context.addIssue({ code: z.ZodIssueCode.custom, message: 'Matching games need at least one pair', path: ['pairs'] });
+  }
+  if (activity.type === 'drawShape' && !activity.correctAnswer) {
+    context.addIssue({ code: z.ZodIssueCode.custom, message: 'Drawing games need a named shape', path: ['correctAnswer'] });
   }
 });
 

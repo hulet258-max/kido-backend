@@ -39,7 +39,7 @@ export type EventType =
   | 'activity_completed'
   | 'activity_skipped';
 
-export type ActivityType = 'quiz' | 'order' | 'match';
+export type ActivityType = 'quiz' | 'order' | 'match' | 'dragNumbers' | 'dragShapes' | 'drawShape';
 
 export interface Activity {
   id: string;

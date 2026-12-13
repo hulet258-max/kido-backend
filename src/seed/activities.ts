@@ -23,4 +23,22 @@ export const seededActivities: Activity[] = categories.flatMap((category) => [
     prompt: 'Match each idea with its partner.', pairs: { One: '1', Two: '2', Three: '3' },
     successFeedback: 'Every pair matches!', retryFeedback: 'Almost! Try again.',
   },
+  {
+    id: `${category}_dragNumbers`, category, minAge: 3, maxAge: 15, type: 'dragNumbers',
+    prompt: 'Drag the numbers into their places.', items: ['4', '1', '3', '2'],
+    correctOrder: ['1', '2', '3', '4'],
+    successFeedback: 'The numbers are in place!', retryFeedback: 'Almost! Try again.',
+  },
+  {
+    id: `${category}_dragShapes`, category, minAge: 3, maxAge: 15, type: 'dragShapes',
+    prompt: 'Drag each shape to its home.', items: ['circle', 'square', 'triangle'],
+    correctOrder: ['circle', 'square', 'triangle'],
+    successFeedback: 'Every shape found its place!', retryFeedback: 'Almost! Try again.',
+  },
+  {
+    id: `${category}_drawShape`, category, minAge: 3, maxAge: 15, type: 'drawShape',
+    prompt: `Draw a ${['circle', 'square', 'triangle'][categories.indexOf(category) % 3]}.`,
+    correctAnswer: ['circle', 'square', 'triangle'][categories.indexOf(category) % 3],
+    successFeedback: 'Beautiful drawing!', retryFeedback: 'Almost! Try again.',
+  },
 ]);
