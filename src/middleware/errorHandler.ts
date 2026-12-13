@@ -10,6 +10,7 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
     return;
   }
   const message = err instanceof Error ? err.message : 'Unexpected error';
-  const status = message.toLowerCase().includes('not found') ? 404 : message.toLowerCase().includes('upload an') ? 422 : 500;
+  const lowered = message.toLowerCase();
+  const status = lowered.includes('not found') ? 404 : lowered.includes('upload a') || lowered.includes('no video track') ? 422 : 500;
   res.status(status).json({ success: false, error: message });
 }

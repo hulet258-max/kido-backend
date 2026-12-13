@@ -19,16 +19,66 @@ function run(command: string, args: string[]) {
   });
 }
 
-export async function segmentToHls(inputPath: string) {
+type ProbeStream = {
+  codec_type?: string;
+  width?: number;
+  height?: number;
+  duration?: string;
+  disposition?: { attached_pic?: number };
+};
+
+type ProbeFormat = {
+  duration?: string;
+  format_name?: string;
+};
+
+export function parseProbeOutput(output: string, { requireVideo = true } = {}) {
+  const parsed = JSON.parse(output) as { streams?: ProbeStream[]; format?: ProbeFormat };
+  const streams = parsed.streams ?? [];
+  const stream = streams.find((item) => item.codec_type === 'video' && item.disposition?.attached_pic !== 1)
+    ?? streams.find((item) => item.codec_type === 'video');
+  if (!stream && requireVideo) {
+    throw new Error('This file has no video track');
+  }
+  const duration = Number(parsed.format?.duration ?? stream?.duration ?? 0);
+  return {
+    durationSeconds: Math.max(1, Math.round(Number.isFinite(duration) ? duration : 0)),
+    orientation: (stream?.height ?? 0) > (stream?.width ?? 0) ? 'vertical' as const : 'horizontal' as const,
+    hasAudio: streams.some((item) => item.codec_type === 'audio'),
+    hasVideo: Boolean(stream),
+  };
+}
+
+function hlsArgs(inputPath: string, outputDir: string, videoMap: string, audioPath?: string) {
+  const inputs = audioPath
+    ? ['-i', inputPath, '-i', audioPath, '-map', videoMap, '-map', '1:a:0']
+    : ['-i', inputPath, '-map', videoMap, '-map', '0:a:0?'];
+  return [
+    '-hide_banner', '-y',
+    '-analyzeduration', '100M', '-probesize', '100M',
+    '-fflags', '+genpts+discardcorrupt',
+    ...inputs,
+    '-sn', '-dn',
+    '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23',
+    '-profile:v', 'main', '-level', '4.0', '-pix_fmt', 'yuv420p',
+    '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2',
+    '-c:a', 'aac', '-b:a', '128k', '-ac', '2', '-ar', '48000',
+    '-max_muxing_queue_size', '2048',
+    '-avoid_negative_ts', 'make_zero',
+    '-start_number', '0', '-hls_time', '4', '-hls_playlist_type', 'vod', '-hls_flags', 'independent_segments',
+    '-hls_segment_filename', path.join(outputDir, 'segment%03d.ts'),
+    path.join(outputDir, 'playlist.m3u8'),
+  ];
+}
+
+export async function segmentToHls(inputPath: string, audioPath?: string) {
   const outputDir = await mkdtemp(path.join(os.tmpdir(), 'kido-hls-'));
   try {
-    await run(env.ffmpegPath, [
-      '-hide_banner', '-y', '-i', inputPath,
-      '-map', '0:v:0', '-map', '0:a?', '-c', 'copy',
-      '-start_number', '0', '-hls_time', '4', '-hls_playlist_type', 'vod',
-      '-hls_segment_filename', path.join(outputDir, 'segment%03d.ts'),
-      path.join(outputDir, 'playlist.m3u8'),
-    ]);
+    try {
+      await run(env.ffmpegPath, hlsArgs(inputPath, outputDir, '0:V:0', audioPath));
+    } catch {
+      await run(env.ffmpegPath, hlsArgs(inputPath, outputDir, '0:v:0', audioPath));
+    }
     await readFile(path.join(outputDir, 'playlist.m3u8'), 'utf8');
     return outputDir;
   } catch (error) {
@@ -39,17 +89,11 @@ export async function segmentToHls(inputPath: string) {
 
 export async function probeVideo(inputPath: string) {
   const output = await run(env.ffprobePath, [
-    '-v', 'error', '-select_streams', 'v:0',
-    '-show_entries', 'stream=width,height:format=duration',
-    '-of', 'json', inputPath,
+    '-v', 'error',
+    '-show_streams',
+    '-show_format',
+    '-of', 'json',
+    inputPath,
   ]);
-  const parsed = JSON.parse(output) as {
-    streams?: Array<{ width?: number; height?: number }>;
-    format?: { duration?: string };
-  };
-  const stream = parsed.streams?.[0];
-  return {
-    durationSeconds: Math.max(1, Math.round(Number(parsed.format?.duration ?? 0))),
-    orientation: (stream?.height ?? 0) > (stream?.width ?? 0) ? 'vertical' as const : 'horizontal' as const,
-  };
+  return parseProbeOutput(output, { requireVideo: false });
 }

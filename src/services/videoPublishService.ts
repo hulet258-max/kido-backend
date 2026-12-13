@@ -21,12 +21,13 @@ export type VideoPublishMetadata = {
   thumbnailUrl?: string;
 };
 
-export async function publishVideoFromPath(filePath: string, metadata: VideoPublishMetadata) {
+export async function publishVideoFromPath(filePath: string, metadata: VideoPublishMetadata, audioPath?: string) {
   let outputDir: string | undefined;
   const id = `video_${randomUUID()}`;
   try {
     const probe = await probeVideo(filePath);
-    outputDir = await segmentToHls(filePath);
+    if (!probe.hasVideo) throw new Error('This file has no video track');
+    outputDir = await segmentToHls(filePath, audioPath);
     const playlistUrl = await uploadHlsDirectory(id, outputDir);
     const video: Video = {
       id,
@@ -55,4 +56,18 @@ export async function publishVideoFromPath(filePath: string, metadata: VideoPubl
   } finally {
     if (outputDir) await rm(outputDir, { recursive: true, force: true });
   }
+}
+
+export async function publishRelatedMedia(paths: string[], metadata: VideoPublishMetadata) {
+  if (paths.length === 1) return publishVideoFromPath(paths[0], metadata);
+  const inspections = await Promise.all(paths.map(async (filePath) => ({
+    filePath,
+    probe: await probeVideo(filePath),
+  })));
+  const video = inspections.find((item) => item.probe.hasVideo);
+  if (!video) throw new Error('This file has no video track');
+  const audio = video.probe.hasAudio
+    ? undefined
+    : inspections.find((item) => item.probe.hasAudio && item.filePath !== video.filePath);
+  return publishVideoFromPath(video.filePath, metadata, audio?.filePath);
 }

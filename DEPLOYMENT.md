@@ -39,7 +39,7 @@ The Docker health check allows 120 seconds for startup. `/api/health` is **liven
 1. Open `https://YOUR-BACKEND-DOMAIN/api/health` and check `data.status` is `ok`.
 2. Open `/api/videos`; a fresh empty catalog is expected.
 3. In KIDO Admin set the API URL to `https://YOUR-BACKEND-DOMAIN/api` and enter your runtime `ADMIN_API_KEY`.
-4. Upload a small H.264/AAC MP4. Confirm the returned playlist uses the public MinIO API domain and playback works. The current HLS processor copies codecs rather than transcoding them.
+4. Upload a short video in any common container (MP4, WebM, MKV, MOV, AVI, and similar). Confirm the returned playlist uses the public MinIO API domain and playback works. The processor transcodes video to H.264 and audio to AAC before writing the HLS files.
 5. Redeploy the backend and confirm the catalog, playlist, and video segments remain available.
 6. Configure database backups and a separate backup of MinIO data.
 

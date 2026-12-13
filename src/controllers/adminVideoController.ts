@@ -5,8 +5,8 @@ import { z } from 'zod';
 import { VideoCategory } from '../models/types';
 import { videoRepository } from '../repositories/videoRepository';
 import { deleteVideoObjects } from '../services/minioService';
-import { publishVideoFromPath } from '../services/videoPublishService';
-import { incrementedTitle, listVideoFilesInFolder } from '../utils/videoImport';
+import { publishRelatedMedia, publishVideoFromPath } from '../services/videoPublishService';
+import { groupRelatedMediaFiles, incrementedTitle, listVideoFilesInFolder } from '../utils/videoImport';
 import { fail, ok } from '../utils/http';
 
 const categories = [
@@ -85,20 +85,21 @@ export const adminVideoController = {
       }
       throw cause;
     }
-    if (files.length === 0) return fail(res, 'No MP4, MOV, or M4V videos were found in that folder', 422);
+    if (files.length === 0) return fail(res, 'No video files were found in that folder', 422);
 
+    const groups = groupRelatedMediaFiles(files);
     const published = [];
     const failed: Array<{ file: string; error: string }> = [];
-    for (let index = 0; index < files.length; index += 1) {
-      const filePath = files[index];
+    for (let index = 0; index < groups.length; index += 1) {
+      const group = groups[index];
       try {
-        published.push(await publishVideoFromPath(filePath, {
+        published.push(await publishRelatedMedia(group, {
           ...parsed.data,
           title: incrementedTitle(parsed.data.title, index + 1),
         }));
       } catch (cause) {
         failed.push({
-          file: path.basename(filePath),
+          file: group.map((filePath) => path.basename(filePath)).join(' + '),
           error: cause instanceof Error ? cause.message : 'Upload failed',
         });
       }
@@ -106,7 +107,7 @@ export const adminVideoController = {
     if (published.length === 0) {
       return fail(res, 'None of the videos in that folder could be published', 422, { failed });
     }
-    return ok(res, { published, failed, total: files.length }, 201);
+    return ok(res, { published, failed, total: groups.length }, 201);
   },
 
   async remove(req: Request, res: Response) {
