@@ -36,7 +36,7 @@ router.get('/categories', asyncHandler(videoController.categories));
 router.get('/activities', asyncHandler(activityController.list));
 
 router.get('/admin/videos', requireAdmin, asyncHandler(adminVideoController.list));
-router.post('/admin/videos', requireAdmin, videoUpload.single('video'), asyncHandler(adminVideoController.upload));
+router.post('/admin/videos', requireAdmin, videoUpload.fields([{ name: 'video', maxCount: 1 }, { name: 'audio', maxCount: 1 }]), asyncHandler(adminVideoController.upload));
 router.post('/admin/videos/from-folder', requireAdmin, asyncHandler(adminVideoController.fromFolder));
 router.delete('/admin/videos/:id', requireAdmin, asyncHandler(adminVideoController.remove));
 router.get('/admin/activities', requireAdmin, asyncHandler(activityController.list));

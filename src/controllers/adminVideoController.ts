@@ -45,6 +45,17 @@ const folderSchema = uploadSchema.extend({
   folder: z.string().trim().min(1).max(500),
 });
 
+function uploadedFiles(req: Request) {
+  const files = req.files;
+  if (files && !Array.isArray(files)) {
+    return {
+      video: files.video?.[0],
+      audio: files.audio?.[0],
+    };
+  }
+  return { video: req.file, audio: undefined };
+}
+
 function metadataError(parsed: z.SafeParseReturnType<unknown, { minAge: number; maxAge: number }>) {
   if (!parsed.success) return 'Video metadata is invalid';
   if (parsed.data.minAge > parsed.data.maxAge) return 'Minimum age cannot exceed maximum age';
@@ -57,15 +68,19 @@ export const adminVideoController = {
   },
 
   async upload(req: Request, res: Response) {
-    if (!req.file) return fail(res, 'A video file is required', 422);
+    const uploaded = uploadedFiles(req);
+    if (!uploaded.video) {
+      if (uploaded.audio) await rm(uploaded.audio.path, { force: true });
+      return fail(res, 'A video file is required', 422);
+    }
     try {
       const parsed = uploadSchema.safeParse(req.body);
       const error = metadataError(parsed);
       if (error || !parsed.success) return fail(res, error ?? 'Video metadata is invalid', 422, parsed.success ? undefined : parsed.error.flatten());
-      const video = await publishVideoFromPath(req.file.path, parsed.data);
+      const video = await publishVideoFromPath(uploaded.video.path, parsed.data, uploaded.audio?.path);
       return ok(res, video, 201);
     } finally {
-      await rm(req.file.path, { force: true });
+      await Promise.all([uploaded.video?.path, uploaded.audio?.path].filter((filePath): filePath is string => Boolean(filePath)).map((filePath) => rm(filePath, { force: true })));
     }
   },
 

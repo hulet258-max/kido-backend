@@ -82,4 +82,42 @@ export function rankRecommendations(
   return [...eligible].sort((a, b) => scoreVideo(b, child, options) - scoreVideo(a, child, options));
 }
 
+export interface FeedOptions extends RecommendOptions {
+  eventCount?: number;
+  seed?: number;
+  excludeIds?: string[];
+}
+
+function mix32(seed: number): () => number {
+  let state = seed >>> 0 || 1;
+  return () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return state / 4294967296;
+  };
+}
+
+/** Session feed. Low event counts stay random. More watching pulls stronger interests forward. */
+export function buildFeed(videos: Video[], child: ChildProfile, options: FeedOptions): Video[] {
+  const exclude = new Set(options.excludeIds ?? []);
+  const eligible = filterForChild(videos, child, options.minutesOfDay).filter(
+    (video) => !exclude.has(video.id),
+  );
+  if (eligible.length <= 1) return eligible;
+  const eventCount = options.eventCount ?? options.recentCategories?.length ?? 0;
+  const exploration = Math.min(1, Math.max(0.15, 1 - eventCount / 24));
+  const random = mix32(options.seed ?? 1);
+  let maxScore = 1;
+  const scored = eligible.map((video) => {
+    const score = scoreVideo(video, child, options);
+    if (score > maxScore) maxScore = score;
+    return { video, score };
+  });
+  const keyed = scored.map((item) => ({
+    video: item.video,
+    key: (item.score / maxScore) * (1 - exploration) + random() * exploration,
+  }));
+  keyed.sort((a, b) => b.key - a.key);
+  return keyed.map((item) => item.video);
+}
+
 export { ageGroupFor };

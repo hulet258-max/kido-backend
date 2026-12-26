@@ -2,7 +2,7 @@ import { Request, Response } from 'express';
 import { childRepository } from '../repositories/childRepository';
 import { parentRepository } from '../repositories/parentRepository';
 import { videoRepository } from '../repositories/videoRepository';
-import { rankRecommendations } from '../services/recommendationService';
+import { buildFeed } from '../services/recommendationService';
 import { resolveMinutes, SimulatedSlot } from '../services/scheduleService';
 import { minutesToday, todayContent, weeklySummary } from '../services/reportService';
 import { fail, ok } from '../utils/http';
@@ -14,9 +14,11 @@ export const parentController = {
     const slot = (req.query.time as SimulatedSlot | undefined) ?? 'real';
     const minutes = resolveMinutes(slot);
     const recent = child.events.slice(-8).map((e) => e.category ?? '').filter(Boolean);
-    const ranked = rankRecommendations(await videoRepository.all(), child.profile, {
+    const ranked = buildFeed(await videoRepository.all(), child.profile, {
       minutesOfDay: minutes,
       recentCategories: recent,
+      eventCount: child.events.length,
+      seed: Date.now() % 2147483647,
     });
     return ok(res, ranked);
   },
